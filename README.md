@@ -171,6 +171,9 @@ v2.0 的每一条读写路径都对照原厂固件里的真实文件校准过，
 | 可写字段 = 真机 `/config/scfg.txt` 里出现过的键 | 实机确认这份文件是唯一可写的 scfg（共 14 个键）。PON 页的编辑项（MAC / LOID / 密码 / PON 模式 / Report / 开机注册 / LLID 模式 / LLID 数量 / OAM / 加密）与它一一对应；VOQ 缓冲、广播 LLID 映射、管理口 MAC 只读展示 |
 | `default_scfg.txt` 只读 | 文件头写着 `DO NOT MAKE CHANGES TO THIS FILE!`（CIG XE-99S 专属默认值，606 行）。它只作为读取兜底与对照，任何写入都不会碰它 |
 | 管理地址走 `/etc/network/interfaces` | XE-99S 的 default_scfg 里没有任何 IP/掩码键；原厂 WebUI 的 `set_ip_set.sh` 就是 sed 替换 eth0 段的 `address` 行并提示重启，本控制台行为一致（掩码一并可改） |
+| 设备密码用 `chpasswd` 一次写入 | 配置手册「进阶设置 2」的做法是控制台 `passwd` 交互三次；WebUI 调设备自带的 busybox `chpasswd` 达到同样效果。密码认证的连接改完自动同步 `remote.conf`，不会改完就登不上 |
+| 认证方式与手册命令的对应 | `/s/m/mac1 set` = `CFG_ID_MAC_ADDRESS`（PON 页「PON MAC」）；`/s/m/ctcloid set` = `CFG_ID_LOID`；`/s/m/ctcpassword set` = `CFG_ID_PASSWD`——同一组 scfg 键，改完都要重启生效，UI 已提示 |
+| 拨号 VLAN 示例 | 手册：北京联通 vlan 3961、大部分电信 vlan 41、上海/广州电信 untag——都在路由器侧配置，猫棒桥接透传（网络页已注明） |
 | 真机文件里 `CFG_ID_PON_REPORT_MODE` 出现两次 | 固件自己写重复了（0x0 与 0）。读取按首次出现；写入是「删同名键所有旧行 + 追加一行」，保存一次即自动去重 |
 
 **为什么删除 TLV 伪装**：D7/xx 上报值在原厂 `libca-oam.so` 里是编译期写死的，
