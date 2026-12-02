@@ -28,8 +28,8 @@ CIG XE-99S · Cortina CA8271S (MIPS) · Linux 4.4 · 128MB NAND (A/B 双分区) 
 | 模块 | 说明 | 落点（真实存储位置） |
 |---|---|---|
 | **总览** | PON 注册 / 认证 / LLID / OLT MAC、光功率（RX/TX/温度/电压/偏置）、系统信息、数据通路模式 | 实时查询设备内置 `iros`、`/proc` |
-| **PON 与认证** | PON MAC、LOID、LOID 密码、PON 模式、Report 模式；只读展示当前链路（MPCP LLID、去注册原因、重试次数）、固件实际生效参数、mfginfo 出厂标识 | `/config/scfg.txt`（LOID 24 字节、密码 12 字节 HEX 数组） |
-| **网络** | 管理地址/掩码、接口速率与流量、管理口 MAC、VLAN 透传说明 | `/etc/network/interfaces` eth0 段 |
+| **PON 与认证** | PON MAC（自动同步管理口 MAC）、LOID、LOID 密码、PON 模式、Report 模式、开机注册、LLID 模式/数量、OAM 模式、加密模式；只读展示当前链路（MPCP LLID、去注册原因、重试次数）、VOQ 缓冲、广播 LLID 映射、mfginfo 出厂标识 | `/config/scfg.txt`（与真机文件键一一对应；LOID 24 字节、密码 12 字节 HEX 数组） |
+| **网络** | 管理地址/掩码（可改，写入 `/etc/network/interfaces` eth0 段，原厂 `set_ip_set.sh` 改的也是它）、接口速率与流量、管理口 MAC、VLAN 透传说明 | `/etc/network/interfaces`（改完需重启生效） |
 | **工具与诊断** | 配置备份下载、NAND 分区表与原始镜像导出、7 类原始诊断输出（PON / scfg / DOM / 分区 / 网络 / env / 日志） | `/proc/mtd`、`nanddump` |
 | **系统** | 改密码（改完吊销所有会话）、**环境自检**、`ca_epon_reset_pon_mac` 在线重注册、重启 / 恢复 overlay | `/userdata/webui/etc/*` |
 
@@ -168,6 +168,10 @@ v2.0 的每一条读写路径都对照原厂固件里的真实文件校准过，
 | 序列号只读展示 | 原厂 scfg（默认/定制）里**都没有**可写的 SN 键；SN 在产线写入的 `mfginfo` 分区（mtd9），固件没有任何 scfg/env 通路可改它 |
 | 版本号读 `/etc/8271version` 与 `/etc/version` | 原厂自带 WebUI 的 `status.sh` 读的正是这两个文件 |
 | Report 模式 0–5 的含义 | 来自 `default_scfg.txt` 的注释（2QS_8Q-0 … 4QS_1Q-4，NTT-5） |
+| 可写字段 = 真机 `/config/scfg.txt` 里出现过的键 | 实机确认这份文件是唯一可写的 scfg（共 14 个键）。PON 页的编辑项（MAC / LOID / 密码 / PON 模式 / Report / 开机注册 / LLID 模式 / LLID 数量 / OAM / 加密）与它一一对应；VOQ 缓冲、广播 LLID 映射、管理口 MAC 只读展示 |
+| `default_scfg.txt` 只读 | 文件头写着 `DO NOT MAKE CHANGES TO THIS FILE!`（CIG XE-99S 专属默认值，606 行）。它只作为读取兜底与对照，任何写入都不会碰它 |
+| 管理地址走 `/etc/network/interfaces` | XE-99S 的 default_scfg 里没有任何 IP/掩码键；原厂 WebUI 的 `set_ip_set.sh` 就是 sed 替换 eth0 段的 `address` 行并提示重启，本控制台行为一致（掩码一并可改） |
+| 真机文件里 `CFG_ID_PON_REPORT_MODE` 出现两次 | 固件自己写重复了（0x0 与 0）。读取按首次出现；写入是「删同名键所有旧行 + 追加一行」，保存一次即自动去重 |
 
 **为什么删除 TLV 伪装**：D7/xx 上报值在原厂 `libca-oam.so` 里是编译期写死的，
 原厂固件没有 `liboam_patch.sh`，改 uboot-env 不会有任何程序去读。写进去的
